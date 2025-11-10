@@ -1,0 +1,572 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDV EV Calculator</title>
+<style>
+  @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap");
+  :root{
+    --bg:#050505;
+    --panel:#0b0b0b;
+    --panel-2:#0f0f0f;
+    --text:#f5f5f5;
+    --muted:#a3a3a3;
+    --accent:#23e378;
+    --accent-2:#23e378;
+    --warn:#23e378;
+    --danger:#c6c6c6;
+    --border:#1a1a1a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:"IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    letter-spacing:0.01em;
+    background:var(--bg);
+    color:var(--text);
+    line-height:1.4;
+  }
+  header{
+    padding:24px 20px 8px 20px;
+    max-width:1200px;
+    margin:0 auto;
+  }
+  h1{
+    margin:0 0 12px 0;
+    font-size:clamp(24px, 2.8vw, 32px);
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+    color:#f5f7fb;
+  }
+  h2, h3{
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    font-weight:600;
+    color:#f5f7fb;
+  }
+  p.sub{
+    margin:0;
+    color:var(--muted);
+    font-size:12px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+  }
+  main{
+    display:grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap:16px;
+    max-width:1200px;
+    padding:16px 20px 28px 20px;
+    margin:0 auto;
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:0;
+    padding:20px;
+    box-shadow:none;
+  }
+  .card h2{
+    margin:0 0 14px 0;
+    font-size:14px;
+  }
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap:10px;
+  }
+  .group{
+    border:1px solid var(--border);
+    border-radius:0;
+    padding:14px;
+    background:var(--panel-2);
+  }
+  .group h3{
+    margin:0 0 10px 0;
+    font-size:12px;
+    color:var(--text);
+  }
+  label{
+    display:block;
+    font-size:11px;
+    color:var(--muted);
+    margin-bottom:6px;
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+  }
+  input[type="number"]{
+    width:100%;
+    padding:10px 8px;
+    border-radius:0;
+    border:1px solid var(--border);
+    background:#050505;
+    color:var(--text);
+    font-size:13px;
+    letter-spacing:0.03em;
+    outline:none;
+  }
+  input[type="number"]:focus{
+    border-color:var(--accent);
+    box-shadow:0 0 0 2px rgba(35,227,120,0.25);
+  }
+  .muted{
+    color:var(--muted);
+    font-size:12px;
+    margin-top:4px;
+  }
+  .row{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  .two{grid-column: span 2;}
+  .three{grid-column: span 3;}
+  .four{grid-column: span 4;}
+  .six{grid-column: span 6;}
+  .btns{
+    display:flex;
+    gap:10px;
+    margin-top:12px;
+    flex-wrap:wrap;
+  }
+  button{
+    background:var(--accent);
+    color:#050505;
+    border:1px solid var(--accent);
+    padding:10px 18px;
+    border-radius:0;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:0.16em;
+    cursor:pointer;
+  }
+  button.secondary{
+    background:#0b0b0b;
+    color:var(--text);
+    border:1px solid var(--border);
+  }
+  button:hover{
+    background:#30f28a;
+    border-color:#30f28a;
+  }
+  button.secondary:hover{
+    background:#121212;
+  }
+  .summary{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:12px;
+  }
+  .metric{
+    background:var(--panel-2);
+    padding:16px;
+    border-radius:0;
+    border:1px solid var(--border);
+  }
+  .metric .label{
+    font-size:11px;
+    color:var(--muted);
+    margin-bottom:6px;
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+  }
+  .metric .value{
+    font-weight:700;
+    font-size:20px;
+    letter-spacing:0.04em;
+  }
+  .value.positive{ color:var(--accent); }
+  .value.negative{ color:var(--danger); }
+  table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:12px;
+  }
+  th, td{
+    padding:10px 12px;
+    border-bottom:1px solid #1a1a1a;
+    font-size:12px;
+    letter-spacing:0.05em;
+    text-align:right;
+  }
+  thead th{
+    text-transform:uppercase;
+    color:var(--muted);
+    font-weight:500;
+  }
+  th:first-child, td:first-child{text-align:left}
+  tbody tr:hover{background:rgba(35,227,120,0.05);}
+  .hint{ color:var(--muted); font-size:11px; text-transform:none; letter-spacing:0.02em; }
+  .error{ color:var(--danger); font-size:11px; margin-top:6px; text-transform:uppercase; letter-spacing:0.14em; }
+  footer{
+    color:var(--muted);
+    max-width:1200px;
+    margin:8px auto 24px auto;
+    padding:0 20px;
+    font-size:12px;
+  }
+  .tag {
+    display:inline-block;
+    padding:4px 10px;
+    border:1px solid var(--border);
+    border-radius:0;
+    margin-right:8px;
+    font-size:10px;
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:0.15em;
+    background:#0b0b0b;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Identity Verification — EV Calculator</h1>
+  <p class="sub">Transparent math for Pass / Flag / DNPI routing. Enter rates as <b>percentages</b> (e.g., 1 for 1%). Outputs update instantly.</p>
+  <div class="tags">
+    <span class="tag">DNPI goes to manual (no ops savings)</span>
+    <span class="tag">Fraud outcomes are conditional on the fraud subset</span>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Inputs</h2>
+    <div class="grid">
+
+      <div class="group three">
+        <h3>Volumes & Pricing</h3>
+        <div class="row">
+          <div>
+            <label>Weekly Applicants</label>
+            <input type="number" id="weekly_apps" value="10000" min="0" step="1">
+          </div>
+          <div>
+            <label>Completion Rate (%)</label>
+            <input type="number" id="completion_pct" value="70" min="0" max="100" step="0.1">
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Vendor Price ($/check)</label>
+            <input type="number" id="vendor_price" value="4" min="0" step="0.01">
+          </div>
+          <div>
+            <label>Manual Review Cost ($/case)</label>
+            <input type="number" id="manual_cost" value="7" min="0" step="0.01">
+          </div>
+        </div>
+      </div>
+
+      <div class="group three">
+        <h3>Fraud & Loss</h3>
+        <div class="row">
+          <div>
+            <label>Fraud Prevalence r (%)</label>
+            <input type="number" id="fraud_prev_pct" value="1" min="0" step="0.01">
+          </div>
+          <div>
+            <label>Loss per funded fraud ($)</label>
+            <input type="number" id="loss_per_fraud" value="7600" min="0" step="1">
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Overhead Multiplier (×)</label>
+            <input type="number" id="overhead_mult" value="1.5" min="0" step="0.01">
+          </div>
+          <div>
+            <label>Baseline manual-only miss (%)</label>
+            <input type="number" id="baseline_miss_pct" value="10" min="0" max="100" step="0.01">
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Manual miss on escalations (Flag + DNPI) (%)</label>
+            <input type="number" id="manual_miss_pct" value="10" min="0" max="100" step="0.01">
+          </div>
+          <div>
+            <label></label>
+            <div class="muted">When routed to manual, % of fraud that still funds.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="group three">
+        <h3>Legitimate Outcomes (all applicants)</h3>
+        <div class="row">
+          <div>
+            <label>Legit Pass (%)</label>
+            <input type="number" id="legit_pass_pct" value="80" min="0" max="100" step="0.1">
+          </div>
+          <div>
+            <label>Legit DNPI (%)</label>
+            <input type="number" id="legit_dnpi_pct" value="0.5" min="0" max="100" step="0.1">
+          </div>
+        </div>
+        <div class="muted">Legit Flag (%) is derived = 100 − Pass − DNPI.</div>
+        <div id="legit_err" class="error" style="display:none"></div>
+      </div>
+
+      <div class="group three">
+        <h3>Fraud Outcomes (conditional on fraud)</h3>
+        <div class="row">
+          <div>
+            <label>Fraud Pass (%)</label>
+            <input type="number" id="fraud_pass_pct" value="0.1" min="0" max="100" step="0.01">
+          </div>
+          <div>
+            <label>Fraud Flag (%)</label>
+            <input type="number" id="fraud_flag_pct" value="2" min="0" max="100" step="0.01">
+          </div>
+          <div>
+            <label>Fraud DNPI (%)</label>
+            <input type="number" id="fraud_dnpi_pct" value="97.9" min="0" max="100" step="0.01">
+          </div>
+        </div>
+        <div id="fraud_err" class="error" style="display:none"></div>
+      </div>
+
+      <div class="six btns">
+        <button id="resetBtn" class="secondary">Reset to Defaults</button>
+        <button id="recalcBtn">Recalculate</button>
+        <span id="status" class="muted"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Results</h2>
+    <div class="summary">
+      <div class="metric">
+        <div class="label">EV per Completed Check</div>
+        <div id="ev_check" class="value positive">$0.00</div>
+      </div>
+      <div class="metric">
+        <div class="label">Weekly EV (Net)</div>
+        <div id="weekly_ev" class="value positive">$0</div>
+      </div>
+      <div class="metric">
+        <div class="label">Break-even Vendor Price</div>
+        <div id="breakeven" class="value">$0</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>Value</th>
+          <th>How it's computed</th>
+        </tr>
+      </thead>
+      <tbody id="table_body">
+      </tbody>
+    </table>
+
+  </section>
+</main>
+
+<footer>
+  Formulas based on your scenario memo (Fraud savings + Ops savings − Vendor price; DNPI routes to manual; miss-with-check = Pass_on_fraud + Flag_on_fraud×manual_miss + DNPI_on_fraud×manual_miss). Adjust any input to see updated economics. 
+</footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const fmt$ = (x, digits=2) => {
+    if (!isFinite(x)) return "—";
+    return x.toLocaleString(undefined, {style:'currency', currency:'USD', maximumFractionDigits: digits, minimumFractionDigits: digits});
+  };
+  const fmtPct = (x, digits=2) => {
+    if (!isFinite(x)) return "—";
+    return (x*100).toFixed(digits) + "%";
+  };
+  const clamp = (x, lo, hi) => Math.min(Math.max(x, lo), hi);
+
+  const defaults = {
+    weekly_apps: 10000,
+    completion_pct: 70,
+    vendor_price: 4,
+    manual_cost: 7,
+    fraud_prev_pct: 1,
+    loss_per_fraud: 7600,
+    overhead_mult: 1.5,
+    baseline_miss_pct: 10,
+    manual_miss_pct: 10,
+    legit_pass_pct: 80,
+    legit_dnpi_pct: 0.5,
+    fraud_pass_pct: 0.1,
+    fraud_flag_pct: 2,
+    fraud_dnpi_pct: 97.9
+  };
+
+  function reset(){
+    for (const [k,v] of Object.entries(defaults)){
+      $(k).value = v;
+    }
+    recalc();
+  }
+
+  function readInputs(){
+    const inputs = {
+      weekly_apps: parseFloat($("weekly_apps").value),
+      completion_pct: parseFloat($("completion_pct").value),
+      vendor_price: parseFloat($("vendor_price").value),
+      manual_cost: parseFloat($("manual_cost").value),
+      r_pct: parseFloat($("fraud_prev_pct").value),
+      loss: parseFloat($("loss_per_fraud").value),
+      overhead: parseFloat($("overhead_mult").value),
+      baseline_miss_pct: parseFloat($("baseline_miss_pct").value),
+      manual_miss_pct: parseFloat($("manual_miss_pct").value),
+      legit_pass_pct: parseFloat($("legit_pass_pct").value),
+      legit_dnpi_pct: parseFloat($("legit_dnpi_pct").value),
+      fraud_pass_pct: parseFloat($("fraud_pass_pct").value),
+      fraud_flag_pct: parseFloat($("fraud_flag_pct").value),
+      fraud_dnpi_pct: parseFloat($("fraud_dnpi_pct").value),
+    };
+    return inputs;
+  }
+
+  function validate(inputs){
+    let ok = true;
+    // Legit outcomes must sum to <= 100
+    const legit_sum = inputs.legit_pass_pct + inputs.legit_dnpi_pct;
+    const legit_err = $("legit_err");
+    if (legit_sum > 100 + 1e-6){
+      legit_err.style.display = "block";
+      legit_err.textContent = `Legit Pass + Legit DNPI = ${legit_sum.toFixed(2)}%. Must be ≤ 100%.`;
+      ok = false;
+    } else {
+      legit_err.style.display = "none";
+    }
+
+    // Fraud outcomes must sum to 100
+    const fraud_sum = inputs.fraud_pass_pct + inputs.fraud_flag_pct + inputs.fraud_dnpi_pct;
+    const fraud_err = $("fraud_err");
+    if (Math.abs(fraud_sum - 100) > 0.01){
+      fraud_err.style.display = "block";
+      fraud_err.textContent = `Fraud Pass + Flag + DNPI = ${fraud_sum.toFixed(2)}%. Must equal 100%.`;
+      ok = false;
+    } else {
+      fraud_err.style.display = "none";
+    }
+    return ok;
+  }
+
+  function recalc(){
+    const t0 = performance.now();
+    const I = readInputs();
+    if (!validate(I)) {
+      $("status").textContent = "Check inputs — validation error.";
+      return;
+    }
+
+    // Convert percents to decimals
+    const r = I.r_pct / 100.0;
+    const baseline_miss = I.baseline_miss_pct / 100.0;
+    const manual_miss = I.manual_miss_pct / 100.0;
+    const pass_legit = I.legit_pass_pct / 100.0;
+    const dnpi_legit = I.legit_dnpi_pct / 100.0;
+    const flag_legit = Math.max(0, 1 - pass_legit - dnpi_legit);
+
+    const pass_on_fraud = I.fraud_pass_pct / 100.0;
+    const flag_on_fraud = I.fraud_flag_pct / 100.0;
+    const dnpi_on_fraud = I.fraud_dnpi_pct / 100.0;
+
+    const weekly_checks = I.weekly_apps * (I.completion_pct/100.0);
+    const eff_loss = I.loss * I.overhead;
+
+    // miss with check (fraud subset)
+    const miss_with_check = pass_on_fraud + flag_on_fraud * manual_miss + dnpi_on_fraud * manual_miss;
+    const delta_miss = baseline_miss - miss_with_check;
+
+    // Fraud savings per check
+    const fraud_savings_check = r * delta_miss * eff_loss;
+
+    // Overall Pass share (all applicants)
+    const overall_pass_share = (1 - r) * pass_legit + r * pass_on_fraud;
+
+    // Ops savings per check
+    const ops_savings_check = overall_pass_share * I.manual_cost;
+
+    // EV per check
+    const ev_check = fraud_savings_check + ops_savings_check - I.vendor_price;
+
+    // Weekly roll-up
+    const weekly_ev = ev_check * weekly_checks;
+    const vendor_week = I.vendor_price * weekly_checks;
+    const ops_week = ops_savings_check * weekly_checks;
+    const fraud_week = fraud_savings_check * weekly_checks;
+
+    // Fraud counts sanity
+    const fraud_attempts_week = weekly_checks * r;
+    const funded_baseline = fraud_attempts_week * baseline_miss;
+    const funded_checked = fraud_attempts_week * miss_with_check;
+    const fraud_prevented = funded_baseline - funded_checked;
+
+    // Manual volumes
+    const manual_share = 1 - overall_pass_share;
+    const manual_count = weekly_checks * manual_share;
+    const fraud_in_manual = weekly_checks * (r * (flag_on_fraud + dnpi_on_fraud)); // both go to manual
+    const manual_ppv = (manual_count > 0) ? (fraud_in_manual / manual_count) : 0;
+
+    // Break-even vendor price
+    const breakeven = fraud_savings_check + ops_savings_check;
+
+    // Fill summary
+    $("ev_check").textContent = fmt$(ev_check, 2);
+    $("ev_check").className = "value " + (ev_check >= 0 ? "positive" : "negative");
+    $("weekly_ev").textContent = fmt$(weekly_ev, 0);
+    $("weekly_ev").className = "value " + (weekly_ev >= 0 ? "positive" : "negative");
+    $("breakeven").textContent = fmt$(breakeven, 2);
+
+    // Build table
+    const rows = [
+      ["Completed checks (weekly)", weekly_checks.toLocaleString(undefined, {maximumFractionDigits:0}), "Applicants × Completion"],
+      ["Effective loss per funded fraud", fmt$(eff_loss,0), "Loss × Overhead"],
+
+      ["Miss with check (fraud)", (miss_with_check*100).toFixed(2) + "%", "Pass_on_fraud + Flag_on_fraud×manual_miss + DNPI_on_fraud×manual_miss"],
+      ["Δ miss vs baseline (pp)", (delta_miss*100).toFixed(2) + " pp", "Baseline_miss − Miss_with_check"],
+
+      ["Fraud savings / check", fmt$(fraud_savings_check,2), "r × Δmiss × Effective loss"],
+      ["Overall Pass share", (overall_pass_share*100).toFixed(3) + "%", "(1−r)×Legit Pass + r×Fraud Pass"],
+      ["Ops savings / check", fmt$(ops_savings_check,2), "Overall Pass × Manual cost"],
+      ["EV / check (net)", fmt$(ev_check,2), "Fraud savings + Ops savings − Vendor price"],
+
+      ["Weekly fraud attempts (exp.)", fraud_attempts_week.toLocaleString(undefined, {maximumFractionDigits:2}), "Completed checks × r"],
+      ["Weekly funded fraud — baseline", funded_baseline.toLocaleString(undefined, {maximumFractionDigits:3}), "Attempts × Baseline miss"],
+      ["Weekly funded fraud — with check", funded_checked.toLocaleString(undefined, {maximumFractionDigits:3}), "Attempts × Miss with check"],
+      ["Fraud prevented (count)", fraud_prevented.toLocaleString(undefined, {maximumFractionDigits:3}), "Baseline − With check"],
+
+      ["Weekly fraud savings ($)", fmt$(fraud_week,0), "Fraud savings/check × Completed checks"],
+      ["Weekly ops savings ($)", fmt$(ops_week,0), "Ops savings/check × Completed checks"],
+      ["Weekly vendor spend ($)", fmt$(vendor_week,0), "Vendor price × Completed checks"],
+      ["Weekly EV (net)", fmt$(weekly_ev,0), "Fraud + Ops − Vendor"],
+      ["Manual reviews (weekly)", manual_count.toLocaleString(undefined, {maximumFractionDigits:0}), "Completed checks × (1 − Overall Pass)"],
+      ["Manual PPV (fraud yield)", (manual_ppv*100).toFixed(2) + "%", "Fraud_in_manual ÷ Total manual"]
+    ];
+
+    const tbody = $("table_body");
+    tbody.innerHTML = rows.map(([k,v,how]) => `
+      <tr>
+        <td>${k}</td>
+        <td>${v}</td>
+        <td class="hint">${how}</td>
+      </tr>
+    `).join("");
+
+    const dt = (performance.now() - t0).toFixed(1);
+    $("status").textContent = `Updated in ${dt}ms`;
+  }
+
+  // Wire events
+  document.querySelectorAll("input").forEach(el => {
+    el.addEventListener("input", recalc);
+  });
+  $("resetBtn").addEventListener("click", (e)=>{ e.preventDefault(); reset(); });
+  $("recalcBtn").addEventListener("click", (e)=>{ e.preventDefault(); recalc(); });
+
+  // Init
+  reset();
+</script>
+</body>
+</html>
