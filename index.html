@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -153,7 +152,8 @@
   }
   .summary{
     display:grid;
-    grid-template-columns: repeat(3, 1fr);
+    /* OLD: grid-template-columns: repeat(3, 1fr); */
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); /* NEW: responsive to 3→4+ cards */
     gap:12px;
   }
   .metric{
@@ -225,6 +225,7 @@
   <div class="tags">
     <span class="tag">DNPI goes to manual (no ops savings)</span>
     <span class="tag">Fraud outcomes are conditional on the fraud subset</span>
+    <span class="tag">NEW: EV includes conversion lift on legit auto‑passes</span> <!-- NEW -->
   </div>
 </header>
 
@@ -292,7 +293,7 @@
       </div>
 
       <div class="group three">
-        <h3>Legitimate Outcomes (all applicants)</h3>
+        <h3>Legitimate Outcomes (conditional on legit)</h3> <!-- wording tweak -->
         <div class="row">
           <div>
             <label>Legit Pass (%)</label>
@@ -326,6 +327,33 @@
         <div id="fraud_err" class="error" style="display:none"></div>
       </div>
 
+      <!-- NEW: Conversion & revenue inputs -->
+      <div class="group three">
+        <h3>Conversion & Revenue (legit)</h3>
+        <div class="row">
+          <div>
+            <label>Profit per funded legit ($)</label>
+            <input type="number" id="profit_per_fund" value="150" min="0" step="1">
+          </div>
+          <div>
+            <label>FTR when Auto‑Pass (%)</label>
+            <input type="number" id="ftr_pass_pct" value="35" min="0" max="100" step="0.1">
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>FTR when Manual (%)</label>
+            <input type="number" id="ftr_manual_pct" value="30" min="0" max="100" step="0.1">
+          </div>
+          <div>
+            <label></label>
+            <div class="muted">Use contribution margin (net of variable costs & EL). Manual FTR is the baseline.</div>
+          </div>
+        </div>
+        <div id="conv_err" class="error" style="display:none"></div>
+      </div>
+      <!-- /NEW -->
+
       <div class="six btns">
         <button id="resetBtn" class="secondary">Reset to Defaults</button>
         <button id="recalcBtn">Recalculate</button>
@@ -341,6 +369,12 @@
         <div class="label">EV per Completed Check</div>
         <div id="ev_check" class="value positive">$0.00</div>
       </div>
+      <!-- NEW -->
+      <div class="metric">
+        <div class="label">Conversion Lift / Check</div>
+        <div id="conv_check" class="value positive">$0.00</div>
+      </div>
+      <!-- /NEW -->
       <div class="metric">
         <div class="label">Weekly EV (Net)</div>
         <div id="weekly_ev" class="value positive">$0</div>
@@ -367,7 +401,8 @@
 </main>
 
 <footer>
-  Formulas based on your scenario memo (Fraud savings + Ops savings − Vendor price; DNPI routes to manual; miss-with-check = Pass_on_fraud + Flag_on_fraud×manual_miss + DNPI_on_fraud×manual_miss). Adjust any input to see updated economics. 
+  Formulas based on your scenario memo (Fraud savings + Ops savings − Vendor price; DNPI routes to manual; miss-with-check = Pass_on_fraud + Flag_on_fraud×manual_miss + DNPI_on_fraud×manual_miss). 
+  <b>New:</b> + Conversion lift on legit auto‑passes = (1−r)×Legit Pass×(FTR_pass−FTR_manual)×Profit_per_funded. :contentReference[oaicite:1]{index=1}
 </footer>
 
 <script>
@@ -396,7 +431,12 @@
     legit_dnpi_pct: 0.5,
     fraud_pass_pct: 0.1,
     fraud_flag_pct: 2,
-    fraud_dnpi_pct: 97.9
+    fraud_dnpi_pct: 97.9,
+
+    // NEW: conversion & revenue defaults
+    profit_per_fund: 150,
+    ftr_pass_pct: 35,
+    ftr_manual_pct: 30
   };
 
   function reset(){
@@ -422,6 +462,11 @@
       fraud_pass_pct: parseFloat($("fraud_pass_pct").value),
       fraud_flag_pct: parseFloat($("fraud_flag_pct").value),
       fraud_dnpi_pct: parseFloat($("fraud_dnpi_pct").value),
+
+      // NEW
+      profit_per_fund: parseFloat($("profit_per_fund").value),
+      ftr_pass_pct: parseFloat($("ftr_pass_pct").value),
+      ftr_manual_pct: parseFloat($("ftr_manual_pct").value)
     };
     return inputs;
   }
@@ -449,6 +494,17 @@
     } else {
       fraud_err.style.display = "none";
     }
+
+    // NEW: FTR sanity
+    const conv_err = $("conv_err");
+    if (inputs.ftr_pass_pct < 0 || inputs.ftr_pass_pct > 100 || inputs.ftr_manual_pct < 0 || inputs.ftr_manual_pct > 100){
+      conv_err.style.display = "block";
+      conv_err.textContent = `FTRs must be between 0% and 100%.`;
+      ok = false;
+    } else {
+      conv_err.style.display = "none";
+    }
+
     return ok;
   }
 
@@ -464,8 +520,8 @@
     const r = I.r_pct / 100.0;
     const baseline_miss = I.baseline_miss_pct / 100.0;
     const manual_miss = I.manual_miss_pct / 100.0;
-    const pass_legit = I.legit_pass_pct / 100.0;
-    const dnpi_legit = I.legit_dnpi_pct / 100.0;
+    const pass_legit = clamp(I.legit_pass_pct / 100.0, 0, 1);
+    const dnpi_legit = clamp(I.legit_dnpi_pct / 100.0, 0, 1);
     const flag_legit = Math.max(0, 1 - pass_legit - dnpi_legit);
 
     const pass_on_fraud = I.fraud_pass_pct / 100.0;
@@ -488,14 +544,24 @@
     // Ops savings per check
     const ops_savings_check = overall_pass_share * I.manual_cost;
 
+    // NEW: Conversion lift per check (legit auto‑passes only)
+    const ftr_pass = clamp(I.ftr_pass_pct / 100.0, 0, 1);
+    const ftr_manual = clamp(I.ftr_manual_pct / 100.0, 0, 1);
+    const delta_ftr = ftr_pass - ftr_manual;
+    const legit_auto_pass_share = (1 - r) * pass_legit;
+    const conv_lift_check = legit_auto_pass_share * delta_ftr * I.profit_per_fund;
+
     // EV per check
-    const ev_check = fraud_savings_check + ops_savings_check - I.vendor_price;
+    const ev_check = fraud_savings_check + ops_savings_check + conv_lift_check - I.vendor_price;
 
     // Weekly roll-up
     const weekly_ev = ev_check * weekly_checks;
     const vendor_week = I.vendor_price * weekly_checks;
     const ops_week = ops_savings_check * weekly_checks;
     const fraud_week = fraud_savings_check * weekly_checks;
+    const conv_week = conv_lift_check * weekly_checks; // NEW
+    const incr_funded_per_check = legit_auto_pass_share * delta_ftr; // NEW (count, not $)
+    const incr_funded_week = incr_funded_per_check * weekly_checks;  // NEW
 
     // Fraud counts sanity
     const fraud_attempts_week = weekly_checks * r;
@@ -510,11 +576,13 @@
     const manual_ppv = (manual_count > 0) ? (fraud_in_manual / manual_count) : 0;
 
     // Break-even vendor price
-    const breakeven = fraud_savings_check + ops_savings_check;
+    const breakeven = fraud_savings_check + ops_savings_check + conv_lift_check; // NEW includes conversion
 
     // Fill summary
     $("ev_check").textContent = fmt$(ev_check, 2);
     $("ev_check").className = "value " + (ev_check >= 0 ? "positive" : "negative");
+    $("conv_check").textContent = fmt$(conv_lift_check, 2); // NEW
+    $("conv_check").className = "value " + (conv_lift_check >= 0 ? "positive" : "negative");
     $("weekly_ev").textContent = fmt$(weekly_ev, 0);
     $("weekly_ev").className = "value " + (weekly_ev >= 0 ? "positive" : "negative");
     $("breakeven").textContent = fmt$(breakeven, 2);
@@ -530,19 +598,32 @@
       ["Fraud savings / check", fmt$(fraud_savings_check,2), "r × Δmiss × Effective loss"],
       ["Overall Pass share", (overall_pass_share*100).toFixed(3) + "%", "(1−r)×Legit Pass + r×Fraud Pass"],
       ["Ops savings / check", fmt$(ops_savings_check,2), "Overall Pass × Manual cost"],
-      ["EV / check (net)", fmt$(ev_check,2), "Fraud savings + Ops savings − Vendor price"],
+
+      // NEW: Conversion rows
+      ["Legit auto‑pass share", (legit_auto_pass_share*100).toFixed(3) + "%", "(1−r) × Legit Pass"],
+      ["Fund‑through (auto‑pass)", (ftr_pass*100).toFixed(2) + "%", "Input"],
+      ["Fund‑through (manual baseline)", (ftr_manual*100).toFixed(2) + "%", "Input"],
+      ["Δ funded rate vs baseline (pp)", (delta_ftr*100).toFixed(2) + " pp", "FTR_pass − FTR_manual"],
+      ["Incremental funded / check", incr_funded_per_check.toLocaleString(undefined, {maximumFractionDigits:6}), "(1−r)×Legit Pass×ΔFTR"],
+      ["Conversion lift / check ($)", fmt$(conv_lift_check,2), "Incremental funded/check × Profit_per_funded"],
+
+      ["EV / check (net)", fmt$(ev_check,2), "Fraud savings + Ops savings + Conversion lift − Vendor price"],
 
       ["Weekly fraud attempts (exp.)", fraud_attempts_week.toLocaleString(undefined, {maximumFractionDigits:2}), "Completed checks × r"],
       ["Weekly funded fraud — baseline", funded_baseline.toLocaleString(undefined, {maximumFractionDigits:3}), "Attempts × Baseline miss"],
       ["Weekly funded fraud — with check", funded_checked.toLocaleString(undefined, {maximumFractionDigits:3}), "Attempts × Miss with check"],
       ["Fraud prevented (count)", fraud_prevented.toLocaleString(undefined, {maximumFractionDigits:3}), "Baseline − With check"],
 
+      ["Weekly conversion lift ($)", fmt$(conv_week,0), "Conversion lift/check × Completed checks"], // NEW
       ["Weekly fraud savings ($)", fmt$(fraud_week,0), "Fraud savings/check × Completed checks"],
       ["Weekly ops savings ($)", fmt$(ops_week,0), "Ops savings/check × Completed checks"],
       ["Weekly vendor spend ($)", fmt$(vendor_week,0), "Vendor price × Completed checks"],
-      ["Weekly EV (net)", fmt$(weekly_ev,0), "Fraud + Ops − Vendor"],
+      ["Weekly EV (net)", fmt$(weekly_ev,0), "Fraud + Ops + Conversion − Vendor"],
       ["Manual reviews (weekly)", manual_count.toLocaleString(undefined, {maximumFractionDigits:0}), "Completed checks × (1 − Overall Pass)"],
-      ["Manual PPV (fraud yield)", (manual_ppv*100).toFixed(2) + "%", "Fraud_in_manual ÷ Total manual"]
+      ["Manual PPV (fraud yield)", (manual_ppv*100).toFixed(2) + "%", "Fraud_in_manual ÷ Total manual"],
+
+      // NEW: visibility on incremental funded
+      ["Incremental funded (weekly)", incr_funded_week.toLocaleString(undefined, {maximumFractionDigits:2}), "Incremental funded/check × Completed checks"]
     ];
 
     const tbody = $("table_body");
